@@ -3,7 +3,7 @@ layout: distill
 title: "[Paper Review] Sharp-MAML"
 date: 2023-03-13 00:00:00 +0000
 description: >
-  For my first blog post, I would like to write about Sharp-MAML, which combines SAM, a topic that has attracted considerable attention in generalization research since 2020, with MAML, one of the pioneering Meta-Learning algorithms. After briefly introducing SAM and MAML, I will explain what contribution comes from combining the two.
+  For my first blog post, I review Sharp-MAML, a paper that combines SAM, a widely studied approach to generalization since 2020, with MAML, one of the foundational meta-learning algorithms. After a brief look at SAM and MAML individually, I walk through how bringing them together works and what it achieves.
 authors:
   - name: Jae-Jun Lee
     affiliations:
@@ -16,126 +16,124 @@ mathjax: true
 _meta: >
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="[Paper Review] Sharp-MAML">
-  <meta name="twitter:description" content="For my first blog post, I would like to write about Sharp-MAML, which combines SAM, a topic that has attracted considerable attention in generalization research since 2020, with MAML, one of the pioneering Meta-Learning algorithms. After briefly introducing SAM and MAML, I will explain what contribution comes from combining the two.">
+  <meta name="twitter:description" content="For my first blog post, I review Sharp-MAML, a paper that combines SAM, a widely studied approach to generalization since 2020, with MAML, one of the foundational meta-learning algorithms. After a brief look at SAM and MAML individually, I walk through how bringing them together works and what it achieves.">
 ---
 
 ## Sharp-MAML: Sharpness-Aware Model-Agnostic Meta Learning
 
 ## 1. What is SAM?
-SAM (Sharpness-Aware Minimization) was introduced in an ICLR 2021 paper and opened up a new perspective on generalization research at Google Research. The two main goals of SAM are:
+SAM (Sharpness-Aware Minimization) was introduced by Google Research in an ICLR 2021 paper, offering a fresh perspective on generalization in deep learning. It targets two main goals:
 
-* <strong>Improves Model Generalization via Finding Flat Minima</strong>
-* <strong>Provides Robustness to Label Noise</strong>  
+* <strong>Improving model generalization by finding flat minima</strong>
+* <strong>Increasing robustness to label noise</strong>  
 
-But what does it mean to find flat minima? Before moving on to the SAM algorithm, I will briefly explain what flat minima are.
+Before getting into the algorithm itself, what does it actually mean to find a flat minimum?
 
 ### 1.1 Flat Minima  
-Flat minima is one of the concepts that commonly comes up when discussing generalization in Deep Learning. From a Loss Landscape perspective, if the region around a minimum is flat, it generally indicates better generalization. On the other hand, if the region around a minimum is sharp, the model may perform well on a specific task but generalize less effectively. You can understand this more intuitively by looking at the figure below [1].
+Flat minima come up often in discussions of generalization in deep learning. From a loss landscape perspective, a flat region around a minimum usually points to better generalization. By contrast, a sharp minimum may yield strong performance on the training task while generalizing poorly to new data. Figure [1] illustrates this intuition.
 
 ![img]({{ '/assets/img/23-03-13/flat_minima.png' | relative_url }}){: .post-image style="--post-image-width: 680px;"}
 
 Figure [1]: <i>Example of Flat minimum & Sharp Minimum</i>
 
-If you look at Figure 1 in Figure [1], the loss landscape is not deep but flat, while the loss landscape in Figure 2 is deep but narrow. The loss at the minimum point (<highlight style="color: red">red dot</highlight>) in Figure 1 will probably be higher than the loss at the minimum point in Figure 2. However, even if the model deviates slightly from the optimal point during training (<highlight style="color: blue">blue dot</highlight>), the difference in loss will not be large in Figure 1 because the landscape is gentle.
+In the first plot (Figure 1) of Figure [1], the loss landscape is shallow and wide; in the second plot (Figure 2), it is deep and narrow. The minimum itself (<highlight style="color: red">red dot</highlight>) may actually have a higher loss in Figure 1 than in Figure 2. Even so, if the trained model lands slightly off the optimum (<highlight style="color: blue">blue dot</highlight>), the loss barely changes in Figure 1 because the basin is gentle.
 
-However, in Figure 2, the landscape is steep, so even a slight deviation from the minimum results in a large difference in loss. In other words, **Figure 1** has a **small loss difference** between the red dot and blue dot positions, while **Figure 2** has a **large loss difference** between them. Since there is no guarantee that Deep Learning will always find the optimal point during training, a flatter loss landscape can be considered more advantageous from a generalization perspective.
+In Figure 2, the walls are steep, so a small shift away from the minimum causes a sharp jump in loss. Put simply, the **loss gap** between the red dot and the blue dot is **small in Figure 1** and **large in Figure 2**. Because deep learning rarely converges to the exact optimum in practice, a flatter basin gives the model a safer margin for generalization.
 
-(However... there is another perspective on whether flatness really has a significant impact on generalization. See Li, Hao, et al., "Visualizing the loss landscape of neural nets." <i>Advances in neural information processing systems 31 (2018).</i> [Paper](https://arxiv.org/abs/1712.09913 "Paper"))
+*(Note: whether flatness directly drives generalization is still debated. For another perspective, see Li, Hao, et al., "Visualizing the loss landscape of neural nets," Advances in Neural Information Processing Systems 31 (2018). [Paper](https://arxiv.org/abs/1712.09913 "Paper"))*
 
 ### 1.2 SAM Algorithm
-So, how can we make the loss landscape flat?
-The SAM algorithm finds flat minima through the following four steps. (I will omit the proof using formulas.)
+So how do we steer optimization toward a flatter loss landscape?
+Leaving aside the formal derivation, SAM searches for flat minima in four steps:
 
-1. Calculate Loss: $$\mathcal{L}_\mathcal{B}$$
-2. Move in the <strong>"+"</strong> gradient direction of the calculated Loss:  $$\hat{\epsilon}(w)\rightarrow$$ $$w_{adv}=w_t+\hat{\epsilon}(w)$$  
-(= Move to the highest Loss)
-3. Calculate gradient **at the moved position**:
+1. Compute the loss: $$\mathcal{L}_\mathcal{B}$$
+2. Step in the <strong>"+"</strong> gradient direction to find a higher-loss neighbor:  $$\hat{\epsilon}(w)\rightarrow$$ $$w_{adv}=w_t+\hat{\epsilon}(w)$$  
+(i.e., move toward the local maximum loss)
+3. Compute the gradient **at that perturbed point**:
 $$g =\nabla\mathcal{L}_\mathcal{B}(w)|_{w+\hat{\epsilon}(w)}$$
-4. Proceed with weight update from the original position: $$w_t=w_t-\eta g$$  
+4. Apply that gradient to update the **original** weights: $$w_t=w_t-\eta g$$  
 
->  *For steps 2 and 3, the paper provides a detailed proof. During the operations involving $$\epsilon$$, the derivation uses a Taylor expansion. Since this is not a SAM paper review... if you are interested, it would be a good idea to look at the paper directly. I will review it if I have a chance next time. ([https://arxiv.org/abs/2010.01412](https://arxiv.org/abs/2010.01412))
+> *Steps 2 and 3 rely on a Taylor expansion in the paper's derivation of $$\epsilon$$. Since this post is not a full review of SAM, check out the original paper if you want the details; I hope to cover it in its own post sometime. ([https://arxiv.org/abs/2010.01412](https://arxiv.org/abs/2010.01412))*
 
-You can think of the core of SAM as an algorithm based on min-max optimization. Usually, when updating parameters during training, we use the form $$w = w - \nabla_w{L(w)}$$. We update in the opposite direction of the gradient calculated from the Loss. However, in the SAM algorithm, we first move in the positive direction of the gradient. The idea is that, even if we give up finding the lowest loss directly, we can update the gradient while considering the direction that lowers the highest losses. (Refer to Figure [2])
+At heart, SAM frames training as min-max optimization. Standard gradient descent updates weights via $$w = w - \nabla_w{L(w)}$$, moving opposite the gradient to drop the loss directly. SAM instead takes a temporary ascent step first. Rather than chasing the single lowest point, it looks at the worst loss in the surrounding neighborhood and updates the weights to bring that peak down (see Figure [2]).
 
-To explain it a bit more intuitively, SAM updates the model while pressing down on the highest losses. In other words, it makes the loss landscape generally flat by lowering the high losses rather than simply searching for the lowest loss.
+Put intuitively, SAM trains the model by pressing down on the highest nearby losses. That pressure smooths out sharp valleys and leaves a flatter loss landscape overall.
 
 ![img]({{ '/assets/img/23-03-13/SAM_Algorithm.png' | relative_url }}){: .post-image}
 
 Figure [2]: <i align='left'>SAM Algorithm</i>
 
-Since SAM is an optimization algorithm rather than a specific model architecture, it can be applied to various models. (It can be used like an optimizer.)
+Because SAM is an optimization procedure rather than a specific architecture, you can plug it into almost any model like a standard optimizer.
 
 ## 2. What is MAML?
-MAML (Model-Agnostic Meta-Learning) was introduced in a 2017 paper by Professor Chelsea Finn (who was a PhD student at the time), and it is one of the papers that helped establish Meta-Learning. Since it is such a famous paper, many people probably already know it, but I will briefly explain what Meta-Learning is and what kind of algorithm MAML is.
+MAML (Model-Agnostic Meta-Learning) was introduced in a 2017 paper by Chelsea Finn (then a PhD student) and helped define modern meta-learning. Many readers will already be familiar with it, but I will briefly recap meta-learning and how MAML works before moving on to Sharp-MAML.
 
 ### 2.1 Meta-Learning
-Before that, what is Meta-Learning? Meta-Learning is one of the fields related to few-shot learning. It is a learning method that focuses on learning across various tasks rather than learning only from Labels (supervised learning), so that the model can classify or predict well even when it encounters a completely new task. In other words, it learns how to adapt to new tasks quickly. (Task: sampling **K** items from each of **N types** of data in a dataset → **N-way K-shot**)
+Meta-learning is closely tied to few-shot learning. Rather than training a model on fixed labels for a single task as in standard supervised learning, meta-learning trains across a distribution of tasks so the model can adapt quickly when it sees a new one. In short, it learns how to learn. (Each task samples **K** examples from each of **N** classes, known as **N-way K-shot**.)
 
-> Before understanding Meta-Learning, it is helpful to first understand few-shot learning. Since Few-Shot Learning is explained well in [this blog](https://zzaebok.github.io/machine_learning/FSL/), I will refer you to that post instead. Here, I think it is enough to briefly understand the concepts of the Support and Query sets.
+> A basic grasp of few-shot learning makes meta-learning much easier to follow. Since [this blog post](https://zzaebok.github.io/machine_learning/FSL/) explains few-shot learning well, I will point you there instead of repeating it here. For this post, all you really need are the ideas of a Support set and a Query set.
 
-Meta-Learning methods are usually divided into the following three types:
-- <strong>model-based</strong> :arrow_right: Learning centered on the task's model
-- <strong>metric-based (non-parametric)</strong> :arrow_right: Learning centered on distances between task representations
-- <strong>gradient-based (parametric)</strong> :arrow_right: Learning centered on the gradients of the task parameters
+Meta-learning methods generally fall into three families:
+- <strong>Model-based</strong> :arrow_right: Relies on a model architecture designed to absorb task information directly
+- <strong>Metric-based (non-parametric)</strong> :arrow_right: Learns an embedding space and compares examples by distance
+- <strong>Gradient-based (parametric)</strong> :arrow_right: Adapts model parameters through gradient updates
 
-<strong style="font-size: 0.9rem; font-style: normal">As a side note, the preferred method varies depending on the application.</strong>
-- In **computer vision applications**, such as few-shot classification, **metric-based learning** is often used.
-- In **RL applications**, such as robotics, **model-based learning** is often used.
-- Since **gradient-based learning** directly learns the model parameters, it is widely used in **various fields**.
+<strong style="font-size: 0.9rem; font-style: normal">In practice, the preferred family depends on the domain:</strong>
+- **Computer vision** tasks such as few-shot classification often favor **metric-based** methods.
+- **Reinforcement learning** domains such as robotics frequently use **model-based** methods.
+- **Gradient-based** methods update model parameters directly, making them flexible across **many domains**.
 
-Meta-Learning also includes meta-training and meta-validation/test processes.
+Like standard learning, meta-learning runs through meta-training, meta-validation, and meta-test phases.
 
 ### 2.2 MAML
-MAML belongs to gradient-based Meta-Learning among the methods classified above. MAML is referenced in many Meta-Learning papers because it is simple and convenient to use. As its name suggests, it can be used with any model (Model-Agnostic) and can adapt quickly (fast adaptation) to various tasks. The core processes that make up MAML are the following two:
+MAML sits in the gradient-based family. It remains a standard reference in meta-learning because it is simple, works with any gradient-trained model (model-agnostic), and adapts quickly to new tasks. The algorithm revolves around two steps:
 
-* Calculate the loss for each task through fine-tuning from the initialized $\theta$ <strong>(Inner-Loop)</strong>
-* Update the gradient of $\theta$ using the calculated loss <strong>(Outer-Loop)</strong>
+* Adapt the initial parameters $\theta$ to each task through fine-tuning and compute the task loss <strong>(Inner-Loop)</strong>
+* Update the initial parameters $\theta$ using the gradients of those task losses <strong>(Outer-Loop)</strong>
 
-> Usually, this process is called **bi-level optimization**. 
+> Together, these two nested updates form a **bi-level optimization** problem. 
 
-Ultimately, MAML's goal is to move the initialized $\theta$ to a position that can perform well on many different tasks. To do so, it goes through the two processes mentioned above, which I will explain in detail using Figure [3] and the notation below.
+MAML's goal is to place the initialization $\theta$ in a spot where a few gradient steps are enough to perform well on any new task. Figure [3] and the notation below lay out the full loop.
 
 <div class="post-image-pair">
   <img src="{{ '/assets/img/23-03-13/MAML_Diagram.png' | relative_url }}" alt="MAML update diagram">
   <img src="{{ '/assets/img/23-03-13/MAML_algo.png' | relative_url }}" alt="MAML algorithm">
 </div>
 
-Figure [3]: <i>Diagram and Algorithm of MAML  </i>
+Figure [3]: <i>Diagram and Algorithm of MAML</i>
 
-<strong>Notation </strong>:  
-- $\mathcal{T_i} = (\mathcal{S_i}, \mathcal{Q_i})$ : (Support, Query) datasets  
+<strong>Notation</strong> *(this may differ slightly from other blogs or papers)*:  
+- $\mathcal{T_i} = (\mathcal{S_i}, \mathcal{Q_i})$ : Support and Query datasets for task $i$  
 - $\theta$ : Initialized parameter  
-- $\theta^\prime$ or $\phi$ : fine-tuned parameter  
-- $\nabla \mathcal{L_i}$ : gradient of loss from fine-tuned parameter  
-- *(Notation may differ from other blogs and papers.)* As mentioned above, to understand MAML, you need to understand two processes: the Inner and Outer Loops.
+- $\theta^\prime$ or $\phi$ : Fine-tuned parameter  
+- $\nabla \mathcal{L_i}$ : Gradient of the loss evaluated at the fine-tuned parameter  
 
 #### - Inner-Loop & Outer-Loop
-First is the Inner-Loop. The Inner-Loop is the process of finding a good point for a given task through fine-tuning. Expressing this process as a formula, it is $\theta^{\prime} = \theta - \alpha \nabla_{\theta} \mathcal{L}(\theta) $. (This is the same as step 6 on the right of Figure [3].) This process is identical to *Stochastic* *Gradient* *Descent*. In other words, it quickly finds a good point for the task through SGD. In the MAML paper, this process is performed for 5 steps. Mathematically, from step 2 onward, the parameter in the SGD equation above changes from $\theta$ to $\theta^{\prime}$.
-The detailed process of the Inner-Loop is as follows:
-1. Sample $\mathcal{T_i}$: ($\mathcal{S_i}$, $\mathcal{Q_i}$) from distribution $\mathcal{p(T)}$
-2. Iterate $\theta^{\prime} ← \theta - \alpha \nabla_{\theta} \mathcal{L}(\theta)$ with the $\mathcal{S_i}$ N times (= fine-tuning)
-3. Calculate the $\mathcal{L}(\theta^{\prime})$ using the $\mathcal{Q_i}$
+The Inner-Loop adapts the model to a specific task through fine-tuning: $\theta^{\prime} = \theta - \alpha \nabla_{\theta} \mathcal{L}(\theta) $ (step 6 on the right side of Figure [3]). This is just standard *Stochastic Gradient Descent* (SGD). In the original MAML paper, fine-tuning runs for 5 steps, with $\theta$ replaced by $\theta^{\prime}$ from step 2 onward. Concretely, the Inner-Loop does three things:
+1. Sample a task $\mathcal{T_i}$: ($\mathcal{S_i}$, $\mathcal{Q_i}$) from the task distribution $\mathcal{p(T)}$
+2. Run $N$ steps of $\theta^{\prime} ← \theta - \alpha \nabla_{\theta} \mathcal{L}(\theta)$ on $\mathcal{S_i}$ (fine-tuning)
+3. Evaluate $\mathcal{L}(\theta^{\prime})$ on $\mathcal{Q_i}$
 
-To explain the process above more simply: fine-tune with the Support set, and then check the performance at the fine-tuned position using the Query set—that is, calculate the loss.
+In plain terms, you fine-tune on the Support set, then check how well those adapted weights generalize by measuring their loss on the Query set.
 
-Next is the Outer-Loop. The Outer-Loop is the process of updating $\theta$ using the average of the losses calculated in the Inner-Loop. The key point is that the update is performed not at the fine-tuned point, but **at the point where fine-tuning started: $\theta$**. Expressing this process as a formula, it is $\theta = \theta - \beta \nabla_{\theta} \sum \mathcal{L}(\theta^{\prime}) $. (This is the same as step 8 on the right of Figure [3].) The meaning of this formula can be understood as follows:
-1. Use $\mathcal{S_i}$ to provide information about the corresponding task and train the model. (= Fine-tuning)
-2. After fine-tuning, use $\mathcal{Q_i}$ to evaluate the performance on the corresponding task and calculate the Loss. (= Calculate Loss)
-3. Determine the direction in which $\theta$ should learn using the Gradient of the Loss calculated in step 2.
-4. Update based on the average of the loss gradients for $n$ tasks. ($i = 1,2,...,n$)
+The Outer-Loop updates the initialization $\theta$ using the average of the Query losses collected across tasks. Crucially, the update is applied not to the fine-tuned weights, but **back at the starting point $\theta$**: $\theta = \theta - \beta \nabla_{\theta} \sum \mathcal{L}(\theta^{\prime}) $ (step 8 in Figure [3]). Walking through the logic:
+1. Fine-tune the model on $\mathcal{S_i}$ so it absorbs task-specific information.
+2. Evaluate the adapted model on $\mathcal{Q_i}$ to get the task loss.
+3. Differentiate that loss with respect to $\theta$ to see how the initialization should move.
+4. Average those gradients across $n$ tasks ($i = 1,2,...,n$) and update $\theta$.
 
-You can think of the gradient of the loss calculated with $\mathcal{Q_i}$ (the gradient vector) as indicating the direction of a future update. Since training on an unseen task (here, $\mathcal{Q_i}$) from the beginning is difficult and inefficient, we first adapt to some extent with $\mathcal{S_i}$ and then use the gradient obtained from the unseen task. Unlike supervised learning, which learns individual tasks or data one by one, MAML can be seen as **learning how to move toward an optimal point**. Since it does not learn only from specific data, overfitting is less likely, and it also generalizes well because it can quickly adapt to unseen tasks.
+Think of the Query loss gradient as a guide pointing toward a better starting position for future tasks. Learning an unseen task from scratch is slow and data-hungry, so MAML adapts briefly on $\mathcal{S_i}$ first and uses the feedback from $\mathcal{Q_i}$ to shape the initialization. Rather than memorizing individual datasets as in standard supervised learning, MAML **learns how to move quickly toward good solutions**. That structure reduces overfitting to any single task and supports fast generalization.
 
-*However, there is also a disadvantage: the computational cost is relatively high because differentiation is performed twice (**Inner-Loop differentiation**, **Outer-Loop differentiation** $\rightarrow$ **Hessian**).*
+*The main catch is computational cost: differentiating through the Inner-Loop during the Outer-Loop requires second-order derivatives (**Inner-Loop differentiation**, **Outer-Loop differentiation** $\rightarrow$ **Hessian**).*
 
-> From now on:\\
-> Inner-Loop = <strong>Fine-tuning </strong>  
-> Outer-Loop = <strong>Meta-update </strong>  
+> From here on:\\
+> Inner-Loop = <strong>Fine-tuning</strong>  
+> Outer-Loop = <strong>Meta-update</strong>  
 
 
 ## 3. Sharp-MAML?
 
-You can think of the Sharp-MAML paper as a combination of SAM and MAML, as described above.
+Sharp-MAML brings these two ideas together by injecting SAM directly into MAML's bi-level optimization.
 
 ### 3.1 Problem Formulation & Algorithm
 
@@ -147,36 +145,35 @@ You can think of the Sharp-MAML paper as a combination of SAM and MAML, as descr
 
 Figure [4]: <i>Problem formulation of Sharp-MAML</i>
 
-Before diving in!!  
-- In this paper, the Taylor approximation used in SAM is interpreted as biased mini-batch gradient descent (BGD). (At the point: $\theta + \epsilon + \epsilon_m$)
+One piece of notation to keep in mind before reading the updates:  
+- The paper interprets SAM's Taylor approximation as biased mini-batch gradient descent (BGD) evaluated at $\theta + \epsilon + \epsilon_m$.
 - BGD$(\theta,\epsilon, \epsilon_m) = \theta + \epsilon - \beta_{low} \nabla \mathcal{L}(\theta + \epsilon + \epsilon_m) $ 
 
-If you look at the right side of Figure [4], you can see how SAM was applied to MAML. It was applied in three ways: during fine-tuning, during the meta-update, or during both.
-First, let's look at the lower part. During each one-step update in fine-tuning, the authors perturb the surroundings to find a high-loss point and then proceed in the direction that lowers that loss. The formula in the paper is as follows.
+As shown on the right side of Figure [4], the authors test three ways to apply SAM inside MAML: only during fine-tuning, only during the meta-update, or in both stages.
 
+Starting with the lower level (fine-tuning): at each adaptation step, the algorithm perturbs the weights to locate a high-loss point in the neighborhood, then steps in the direction that lowers that perturbed loss. The paper writes this as:
 
-
-- For each task m...
+- For each task $m$:
 - perturbation: $\epsilon_{m}(\theta) = \alpha_{low} \nabla \mathcal{L}(\theta) / \|\|{\nabla \mathcal{L}(\theta)}\|\|_{2}$
 - maximum point (=maximum loss): $\theta + \underset{\|\|\epsilon_m\|\|\_{2} \leq \alpha_{low}}{\max} \epsilon_{m}(\theta)$  
 - gradient descent: $\tilde{\theta^1} = BGD(\theta, 0, \epsilon_m) = \theta -\beta_{low}\nabla \mathcal{L}(\theta + \epsilon_{m}(\theta))$
 - regularizer term: $\frac{\|\| \theta_m - \theta \|\|}{\beta_{low}}$   
 
-Next is the upper part. Here too, we add a perturbation to find the highest loss within that range and then proceed in the direction that lowers that loss. The difference is that, when calculating the perturbation, we use the gradient calculated during fine-tuning. The formula in the paper is as follows.
+The upper level (meta-update) follows the same idea, perturbing the parameters to find the worst nearby loss and descending from there. The difference is that this meta-perturbation is computed using the gradient obtained after fine-tuning:
 
 - (meta) perturbation: $$\epsilon(\theta) = \alpha_{up} \nabla \mathcal{h} / \|\mathcal{h}\|_2$$(→$$\nabla \mathcal{h} = \nabla_{\theta} \sum_{m=1}^{M}\mathcal{L}(\tilde{\theta^1})$$)
 - maximum point: $\theta + \underset{\|\|\epsilon_m\|\|\_{2} \leq \alpha_{low}}{\max} \epsilon_{m}(\theta) + \epsilon(\theta)$
 - gradient descent: $\tilde{\theta^2} = BGD(\theta, \epsilon, \epsilon_m) = \theta + \epsilon - \beta_{low} \nabla \mathcal{L}(\theta + \epsilon + \epsilon_m)$
 - meta-update: $\theta \leftarrow \theta - \beta_{up} \sum_{m=1}^M \nabla_{\theta}\mathcal{L}(\tilde{\theta^2}) $
 
-The above process is shown in pseudo-code in Figure [5].
+Figure [5] puts both levels together in pseudo-code.
 
 ![image.png1]({{ '/assets/img/23-03-13/Sharp-MAML_algorithm.png' | relative_url }}){: .post-image style="--post-image-width: 640px;"}
 Figure [5]: <i>Pseudo-Code for Sharp-MAML</i>
 
 ### 3.2 Results
 
-The results are as follows.
+Figure [6] summarizes the benchmark results.
 
 <div class="post-image-pair">
   <img src="{{ '/assets/img/23-03-13/Sharp-MAML_result_1shots.png' | relative_url }}" alt="Sharp-MAML one-shot results">
@@ -185,20 +182,20 @@ The results are as follows.
 
 Figure [6]: <i>Results of Sharp-MAML</i>
 
-It was somewhat disappointing. There is a gain of about 2–3%, but compared to the Meta-Learning papers being published these days, it is not a huge gain. Actually, when I first read this paper (around May 2022...), the result in the officially published paper was around 60% for 5-way 1-shot, but when I looked it up again recently, it had changed to 50%. In terms of novelty, there is definitely a contribution, but since the results are not outstanding, I think it would have been a stronger paper if the gains had been larger. Also, if the authors wanted to emphasize generalization more, I wonder what the results would have looked like if they had included cross-domain adaptation as well.
+The numbers were a bit underwhelming. Sharp-MAML brings roughly a 2-3% gain, which feels modest compared to recent meta-learning work. When I first read the paper around May 2022, the reported 5-way 1-shot accuracy sat near 60%, yet when I checked the published version later, it had dropped to 50%. The idea itself makes a genuine contribution, so it is a shame the empirical gains are not larger. If the authors wanted to make a stronger case for generalization, evaluating cross-domain adaptation would also have been well worth including.
 
-Finally, let's briefly examine what Sharp-MAML means from the perspective of its loss landscape. (These are also my subjective thoughts.)
+Finally, here is my own take on what Sharp-MAML looks like through the lens of the loss landscape.
 ![img]({{ '/assets/img/23-03-13/Sharp-MAML_Diagram.png' | relative_url }}){: .post-image}
 
 Figure [7]: <i>Loss Landscape of Sharp-MAML</i>
 
-Looking at Figure [7], you can see that the loss landscape has become considerably flatter than that of the original MAML. The MAML paper showed that MAML has strengths in generalization, so I was curious: "Is MAML also flat?" However, its loss landscape was not particularly flat. This leads to the question: "Does generalization improve if MAML's loss landscape becomes flatter?" Sharp-MAML provides results related to this question. If we think about it carefully, when the loss landscape is flat, the possibility of different tasks falling into local minima during fine-tuning or the meta-update may decrease. Therefore, it is reasonable to expect generalization to improve.
+Figure [7] shows a visibly flatter loss landscape than vanilla MAML. Since the original MAML paper emphasized strong generalization, I had wondered whether MAML naturally landed in flat minima. Looking at the landscape, it does not seem particularly flat. That raises the obvious follow-up question: if we flatten MAML's loss landscape, does generalization actually improve? Sharp-MAML points toward an answer. When the landscape is flatter, individual tasks are less likely to get trapped in sharp local minima during fine-tuning or the meta-update, so better generalization makes intuitive sense.
 
 ## 4. Conclusion
 
-Just as I was becoming interested in Flatness while studying Meta-Learning, I came across the Sharp-MAML paper. It was impressive to see the authors address MAML through flatness from a generalization perspective. However, since the method is gradient-based, it still seems insufficient to overcome the limitations of the black-box (?) nature of these models, no matter how interesting the novelty is. More research seems necessary. For those who want to understand the novelty of this paper in more detail, it would be a good idea to read the theoretical analysis or the appendix in the paper.
+I came across Sharp-MAML right when I was starting to get interested in flatness alongside meta-learning, so seeing the two connected through a generalization lens stood out to me. Still, because the method stays purely gradient-based, even a neat conceptual twist only goes so far toward addressing the black-box nature of these models. There is clearly room for further work. If you want a deeper look at the paper's technical contributions, the theoretical analysis and appendix are worth reading.
 
-## 5. Reference
+## 5. References
 
 * Abbas, Momin, et al. "Sharp-MAML: Sharpness-Aware Model-Agnostic Meta Learning." International Conference on Machine Learning. PMLR, 2022. ([Paper](https://proceedings.mlr.press/v162/abbas22b/abbas22b.pdf))
 * Finn, Chelsea, Pieter Abbeel, and Sergey Levine. "Model-agnostic meta-learning for fast adaptation of deep networks." International conference on machine learning. PMLR, 2017. ([Paper](http://proceedings.mlr.press/v70/finn17a/finn17a.pdf))

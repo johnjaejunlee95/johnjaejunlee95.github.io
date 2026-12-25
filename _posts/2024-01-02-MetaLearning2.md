@@ -14,41 +14,39 @@ mathjax: true
 _meta: >
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="[Conceptual Background] Meta Learning (2) - Approaches">
-  <meta name="twitter:description" content="In the previous post, I briefly explained how Meta-Learning emerged and introduced the basic concept of Few-Shot Learning. In this post, I will explain the main Meta-Learning approaches. I plan to summarize the pioneering papers and the key ideas each paper presents. However... since so many papers have been published since 2017, it is impossible to cover all of them, so I will focus mainly on key papers and papers that I found interesting to read. In the next post, I will briefly review papers focused on more advanced methods.">
+  <meta name="twitter:description" content="In the previous post, I covered why meta-learning emerged and walked through the basics of few-shot learning. Here, I turn to the main meta-learning approaches, summarizing the foundational papers and the core ideas each one introduced. Because so many papers have come out since 2017, covering all of them is impossible, so I focus on the landmark papers and a few I found especially interesting. In the next post, I plan to look at more advanced methods.">
 ---
 
-<div>In the previous post, I briefly explained how Meta-Learning emerged and introduced the basic concept of Few-Shot Learning. In this post, I will explain the main Meta-Learning approaches. I plan to summarize the pioneering papers and the key ideas each paper presents.
+<div>In the previous post, I covered why meta-learning emerged and walked through the basics of few-shot learning. Here, I turn to the main meta-learning approaches, summarizing the foundational papers and the core ideas each one introduced.
 <br><br>
-  However... since so many papers have been published since 2017, it is impossible to cover all of them. So, I will focus mainly on key papers and papers that I found interesting to read. In the next post, I will briefly review papers focused on more advanced methods.</div>
+  Because so many papers have come out since 2017, covering all of them is impossible. Instead, I will focus on the landmark papers and a few I found especially interesting. In the next post, I plan to look at more advanced methods.</div>
 
 
 ## 2. Meta Learning Approaches
 
-Actually, the reason I explained Few-Shot Learning in the previous post was to help explain Meta-Learning. You can understand Meta-Learning as applying various approaches based on the concept of Few-Shot Learning. Without further ado, let's see what approaches exist in Meta-Learning.
-
-Meta-Learning can basically be classified into the following three broad categories:
+The reason I started with few-shot learning in the previous post is that most meta-learning methods build directly on top of that setup. Broadly speaking, meta-learning approaches fall into three families:
 
 - Optimization-based Approach
 - Metric-based Approach
 - Model-based Approach
 
-I will explain the key approaches and important papers for each category. However, I will skip the model-based approach here. Since model-based approaches are often used in RL, I will post about them separately next time if I have the chance.
+Below, I cover the optimization-based and metric-based families along with their landmark papers. I will skip model-based approaches for now; since they show up most often in reinforcement learning, I plan to cover them in a separate post later.
 
-> It would be good to check how $S$ and $Q$ are utilized for training while reading.
+> As you read through each method, keep an eye on how the support set $S$ and query set $Q$ are used during training.
 
 
 
 ### 2.1 Optimization-based Meta Learning
 
-Optimization-based Meta-Learning is a method centered on learning through gradients. The first paper to discuss here is [Model-Agnostic Meta-Learning (MAML)](https://arxiv.org/pdf/1703.03400.pdf), which was published in 2017. It is essentially the paper that popularized the concept of "Meta-Learning." So, let's examine what kind of paper MAML is.
+Optimization-based meta-learning revolves around adapting a model through gradient updates. The natural starting point is [Model-Agnostic Meta-Learning (MAML)](https://arxiv.org/pdf/1703.03400.pdf), published in 2017, the paper that largely popularized modern meta-learning.
 
 #### 2.1.1 MAML
 
-The final goal of MAML is to train the model parameter $\theta$ to a position where fast adaptation or fine-tuning (hereinafter FT) is possible. The key idea is: "It would be efficient if we could reach specific tasks through only a few parameter updates!" Let me explain with an example. If a person has a job that requires traveling all over the country (Korea), it would be more efficient to live in Daejeon (the central region) than to live in Busan, Gangneung, or Incheon. Similarly, moving $\theta$ to a position from which it can quickly reach many tasks is better for achieving good performance across various tasks than learning every task individually.
+MAML's goal is to move the initial model parameters $\theta$ to a position where a few steps of fast adaptation, or fine-tuning (FT), are enough to solve a new task. Think of someone whose job requires constant travel across Korea: it makes far more sense to live centrally in Daejeon than out on the edges in Busan, Gangneung, or Incheon. In the same way, placing $\theta$ near the center of many tasks makes reaching good solutions across all of them much faster than training on each task separately.
 
-While the paragraph above explained the idea in words, let's look at it mathematically this time. Before diving in, MAML is divided into an inner-loop and an outer-loop during each training epoch. The inner-loop is the FT mentioned above, and the outer-loop is the model update$^*$. The MAML algorithm is shown in <a href='#figure1'>Figure 1</a>.
+To see how this works mathematically, MAML splits each training iteration into an inner loop (fine-tuning) and an outer loop (updating the initialization)$^*$. <a href='#figure1'>Figure 1</a> shows the intuition alongside the full algorithm.
 
-$^*$ Usually, this process is also called bi-level optimization.
+$^*$ Together, these two nested updates are often referred to as bi-level optimization.
 
 <div class="post-image-pair">
   <img src="{{ '/assets/img/23-03-13/MAML_Diagram.png' | relative_url }}" alt="MAML update diagram">
@@ -61,20 +59,20 @@ $^*$ Usually, this process is also called bi-level optimization.
   </figcaption>
 </center>
 
-Now, let's explain the pseudo-code above in detail:
+Walking through the pseudo-code step by step:
 
-1. Initialize model parameter $\theta$ (line 1)
-2. Sample task $\mathcal{T}$ =($S$,$\mathcal{Q}$ ) ; $\mathcal{T} \sim p(\mathcal{T})$ along with the number of batches (line 3)
-3. Inner-Loop updates with $n$ steps (line 4-7):  
-   1. Repeat SGD update: $\phi = \theta - \alpha\nabla_\theta \mathcal{L}(S;\theta)$ 
-   2. From $n \geq 2$, it changes from $\theta$ → $\phi$; i.e., update in the form of $\phi = \phi - \alpha \nabla_\phi \mathcal{L}(\mathcal{S}; \phi)$
-4. Outer-Loop (line 8): 
-   1. With fine-tuned model $\phi$, evaluate with $\mathcal{Q}$ and update
+1. Initialize the model parameters $\theta$ (line 1).
+2. Sample a batch of tasks $\mathcal{T}$ =($S$,$\mathcal{Q}$ ) ; $\mathcal{T} \sim p(\mathcal{T})$ (line 3).
+3. Run $n$ Inner-Loop steps (lines 4-7):  
+   1. Apply an SGD update: $\phi = \theta - \alpha\nabla_\theta \mathcal{L}(S;\theta)$ 
+   2. For $n \geq 2$, update from $\phi$ rather than $\theta$: $\phi = \phi - \alpha \nabla_\phi \mathcal{L}(\mathcal{S}; \phi)$
+4. Run the Outer-Loop update (line 8): 
+   1. Evaluate the fine-tuned parameters $\phi$ on $\mathcal{Q}$ and update $\theta$.
    2. $\Rightarrow$ $\theta \leftarrow \theta - \frac{1}{N}\sum_{i=1}^N \nabla_\theta \mathcal{L}_i(\mathcal{Q};\phi) $
 
-5. Repeat 2-4 (line 2-9)
+5. Repeat steps 2-4 until convergence (lines 2-9).
 
-The important point here is the derivative (meta-gradient) during the outer loop. When performing the outer-loop update, we differentiate with respect to $\theta$, not $\phi$, even though the loss is calculated using the fine-tuned parameter $\phi$ and $Q$. The related formula can be expanded using the chain rule as follows.
+The subtle part is the outer-loop derivative (the meta-gradient). Although the loss is evaluated on $\mathcal{Q}$ using the fine-tuned weights $\phi$, the outer loop differentiates with respect to the initial weights $\theta$. Expanding this via the chain rule gives:
 
 
 $$
@@ -87,7 +85,7 @@ $$
 \end{aligned}
 $$
 
-The purpose of this formula is ultimately to update $\theta$ toward a lower loss, specifically in a direction that lowers the loss $\mathcal{L}(\mathcal{Q};\phi)$ at the fine-tuned $\phi$. This might feel ambiguous, but looking at <a href='#figure2'>Figure 2</a> may help you understand the direction of the update. (Reference: [Boyang Zhao's Blog](https://boyangzhao.github.io/posts/few_shot_learning). The notation is slightly different, but you can simply interpret it as the loss.)
+What this update really does is nudge $\theta$ in a direction that lowers the post-adaptation loss $\mathcal{L}(\mathcal{Q};\phi)$. If the algebra feels abstract, <a href='#figure2'>Figure 2</a> gives a clean geometric picture of how the update moves $\theta$. (Source: [Boyang Zhao's Blog](https://boyangzhao.github.io/posts/few_shot_learning); the notation differs slightly, but you can read the contours directly as the loss.)
 
 <div class="post-image-pair">
   <img src="{{ '/assets/img/23-12-24/maml_task.png' | relative_url }}" alt="MAML update for one task">
@@ -104,9 +102,9 @@ The purpose of this formula is ultimately to update $\theta$ toward a lower loss
 
 #### 2.1.2 FOMAML, Reptile
 
-In MAML, Hessian matrix multiplication ($=\nabla_\theta^2 \mathcal{L}(\mathcal{S};\phi)$) is included, which creates a computational cost. Therefore, methods were proposed to reduce the cost while maintaining performance to some extent.
+Because MAML's meta-gradient involves a Hessian term ($=\nabla_\theta^2 \mathcal{L}(\mathcal{S};\phi)$), computing it can get expensive. Follow-up methods try to cut that computational overhead while keeping most of MAML's performance.
 
-One of them is FOMAML (First-Order MAML). The MAML paper experimentally showed that FOMAML maintains performance to some extent even when training proceeds while ignoring the Hessian matrix. In other words, it assumes $\nabla_\theta^2 \mathcal{L}(\mathcal{S};\phi) = 0$. This is illustrated in <a href='#figure3'>Figure 3</a>: it applies to $\theta$ the "direction of the gradient" that lowers the loss $\mathcal{L}(\mathcal{Q};\phi)$ at the fine-tuned $\phi$. The paper explains that this mechanism is possible because the Hessian value converges to 0 when passing through ReLU. From a Loss Landscape perspective, the "direction that lowers the loss" is similar. In other words, it implicitly assumes that the final updated $\theta$ position in MAML and the $\theta$ position in FOMAML lie in similar loss landscapes.
+The first is FOMAML (First-Order MAML). The original MAML paper showed empirically that dropping the Hessian altogether, effectively assuming $\nabla_\theta^2 \mathcal{L}(\mathcal{S};\phi) = 0$, barely hurts accuracy. As shown in <a href='#figure3'>Figure 3</a>, FOMAML simply copies the gradient direction that reduces $\mathcal{L}(\mathcal{Q};\phi)$ at the fine-tuned point $\phi$ and applies it directly to $\theta$. The authors note that this works well in part because ReLU activations cause second derivatives to vanish locally. Geometrically, FOMAML relies on the assumption that the local loss landscape around $\theta$ points in roughly the same descent direction as the one around $\phi$.
 
 
 
@@ -119,7 +117,7 @@ One of them is FOMAML (First-Order MAML). The MAML paper experimentally showed t
   <br>
 </center>
 
-Next is the [Reptile](https://arxiv.org/pdf/1803.02999.pdf) paper. The Reptile paper was published by OpenAI in 2018, and you can think of it as a variant of FOMAML. The characteristic of Reptile is that $S$ and $Q$ do not exist separately. It uses a few-shot setting, but samples multiple tasks and trains on the selected tasks. It then updates the model using the difference between the initial model parameter $\theta$ and the fine-tuned model parameter $\phi$ as the gradient. <a href="#figure4">Figure 4</a> below shows the Reptile algorithm and its update direction.
+Next is [Reptile](https://arxiv.org/pdf/1803.02999.pdf), introduced by OpenAI in 2018, which can be viewed as a simpler cousin of FOMAML. Unlike MAML, Reptile does not split each task into separate $S$ and $Q$ sets. Instead, it samples a batch of tasks, fine-tunes on each one, and then nudges the initialization $\theta$ toward the fine-tuned parameters $\phi$ using the vector difference $(\phi - \theta)$ as the update direction. <a href="#figure4">Figure 4</a> shows both the algorithm and its update geometry.
 
 <div class="post-image-pair">
   <img src="{{ '/assets/img/23-12-24/reptile.png' | relative_url }}" alt="Reptile algorithm">
@@ -136,27 +134,27 @@ Next is the [Reptile](https://arxiv.org/pdf/1803.02999.pdf) paper. The Reptile p
 
 
 
-The notation may be different from the original MAML paper, which can be confusing, so the process is explained in detail below:
+Because the paper's notation differs slightly from MAML's, here is the loop written in the same terms:
 
-1. Initialize model parameter $\theta$ 
-2. Pick $N$ Tasks $\mathcal{T}_i$. (where $\mathcal{T}_i \sim p(\mathcal{T})$, batch = $N$)
-3. Inner Loop: FT for each task $\mathcal{T}_i$ (fine-tuned parameters: $\phi_i$)
-4. Outer Loop: Update $\theta$ by the difference between $\theta$ and $\phi$: $\theta \leftarrow \theta + \frac{\beta}{N}\sum_{i=1}^N (\phi_i - \theta)$
-5. repeat 2-4
+1. Initialize the model parameters $\theta$.
+2. Sample $N$ tasks $\mathcal{T}_i$ ($\mathcal{T}_i \sim p(\mathcal{T})$, batch size = $N$).
+3. Inner Loop: fine-tune on each task $\mathcal{T}_i$ to obtain $\phi_i$.
+4. Outer Loop: move $\theta$ toward the average fine-tuned weights: $\theta \leftarrow \theta + \frac{\beta}{N}\sum_{i=1}^N (\phi_i - \theta)$.
+5. Repeat steps 2-4.
 
-When trained this way, the expected meta-gradient in the Reptile algorithm ultimately converges to something similar to the meta-gradient of MAML. Most of the Reptile paper is devoted to mathematically proving why it converges similarly to MAML and FOMAML. However, here we will only look at the broad idea. I will also make a post related to the proofs if I have the chance someday.
+Surprisingly, this simple update produces an expected meta-gradient closely aligned with MAML's. Much of the Reptile paper is dedicated to proving mathematically why it behaves similarly to MAML and FOMAML. Here I am only covering the intuition, though I would like to walk through those proofs in a future post.
 
 #### 2.1.3 Wrap-up
 
-Optimization-based Meta-Learning is an approach that uses gradients for training in a few-shot setting. Unlike other approaches, it has the advantage that, when the gradient-based update is designed appropriately, it can be applied in a model-agnostic way across various fields. In other words, it can be used in fields such as regression, classification, and reinforcement learning.
+Optimization-based meta-learning adapts models in a few-shot setting purely through gradient updates. Its biggest strength is generality: as long as a model is trained with gradients, you can apply the same framework across classification, regression, and reinforcement learning without redesigning the architecture.
 
 ### 2.2 Metric-based Meta Learning
 
-Metric-based Meta-Learning is an approach that trains by calculating similarity based on distance. Simply put, each class has semantic information, and training proceeds by measuring the similarity between those representations. In a way, it is similar to the nearest-neighbor concept used in $k$-NN. Representative examples include Matching Network, Prototypical Network, and Relation Network, and we will examine the main concepts discussed in each paper. (It would be good to keep the concept of Few-Shot Learning in mind.)
+Metric-based meta-learning takes a different route, training models by comparing distances in an embedding space. Each class carries semantic structure, and classification comes down to measuring how close a query representation is to the support representations, much like a learned version of $k$-NN. Classic papers in this line include Matching Network, Prototypical Networks, and Relation Network; below, we will walk through the first two (keeping the few-shot setup from the previous post in mind).
 
 #### 2.2.1 Matching Network
 
-The first paper to look at is [Matching Network](https://arxiv.org/pdf/1606.04080.pdf), a pioneering paper in the metric-based approach. Thinking about the context at that time, the seq2seq paper, which later became one of the foundations of the Transformer, had emerged. It focused on learning from the overall context rather than looking only at extracted features through the Attention mechanism. Therefore, the Matching Network paper aimed to compare the context between features produced by an encoder.
+[Matching Network](https://arxiv.org/pdf/1606.04080.pdf) is one of the pioneering papers in metric-based meta-learning. To appreciate its design, remember the era it came out in: seq2seq models with attention (which later paved the way for the Transformer) had just arrived, shifting focus from isolated features to context-aware representations. Matching Network brought that same attention perspective to few-shot classification by comparing encoder features in context.
 
 <center>
   <img class="post-image" style="--post-image-width: 680px;" src="{{ '/assets/img/23-12-24/matching.png' | relative_url }}">
@@ -165,7 +163,7 @@ The first paper to look at is [Matching Network](https://arxiv.org/pdf/1606.0408
   </figcaption>
 </center>
 
-First, before explaining the training process, this paper explains the final output.
+Rather than starting with the training loop, the paper begins by defining the model's prediction directly:
 
 
 $$
@@ -173,7 +171,7 @@ C_{\mathcal{S}}(\hat{\textbf{x}}) = P(y|\hat{\textbf{x}}, S) = \sum_{i=1}^k a(\h
 $$
 
 
-The formula above shows that the attention mechanism is used to assign different weights to the support samples. Here, $a(\cdot, \cdot)$ is the attention kernel, which applies a softmax to the cosine similarity:
+Here, an attention kernel $a(\cdot, \cdot)$ weights each support label $y_i$ according to the softmax-normalized cosine similarity between the query $\hat{x}$ and support sample $x$:
 
 
 $$
@@ -181,64 +179,65 @@ a(\hat{x},x) =\frac{\exp(cos(f(\hat{x}), g(x)))}{\sum_{j=1}^k \exp(cos(f(\hat{x}
 $$
 
 
-In simple terms, we calculate the similarity between each support sample $\textbf{x}_i $ and the input $\textbf{x}$ using the attention kernel. We then use the similarity as a weight, so the prediction is biased toward the class with higher similarity. Here, you can understand the input $\textbf{x}$ as a query sample.
+In other words, the model measures how similar the query $\hat{\textbf{x}}$ is to each support example $\textbf{x}_i$, turns those similarities into attention weights, and produces a weighted vote over the support labels so the prediction leans toward the closest class.
 
-Now, let's look at the training process using the notation below.
+Putting this into the training loop:
 
-1. Extract feature representation vector of support set through $g_\theta$
-2. Extract feature representation vector of query set through $f_\theta$ (Usually $f_\theta = g_\theta$)
-3. Calculate attention value between feature representation vectors from 1 and 2 $\rightarrow  a(\cdot, \cdot)$
-4. Predict label of query set through $C_\mathcal{S}$
+1. Encode the support set with $g_\theta$ to obtain feature representations.
+2. Encode the query set with $f_\theta$ (typically $f_\theta = g_\theta$).
+3. Compute the attention weights between support and query embeddings $\rightarrow  a(\cdot, \cdot)$.
+4. Predict the query label via $C_\mathcal{S}$.
 
-Unlike more recent papers, early Meta-Learning papers often used LSTM structures to handle the few-shot setting from a contextual perspective. Therefore, this paper also proposed an additional method using an LSTM structure ($\rightarrow$ Full Context Embeddings; FCE). Let's look at the FCE training process and how the LSTM architecture is used.
+Unlike later few-shot methods, early meta-learning papers often reached for LSTMs to capture episode-level context. Matching Network follows this trend with Full Context Embeddings (FCE), which enrich both $g$ and $f$ using LSTMs:
 
 - Embedding $g$
   - $g \rightarrow $ bidirectional LSTM, $g' \rightarrow$ CNN (feature extractor) 
   -  $g(x_i, \mathcal{S})= \overrightarrow{h}\_i + \overleftarrow{h}\_i + g^\prime (x_i) $ 
   - $\overrightarrow{h}_i,\overrightarrow{c}\_i = \text{LSTM}(g^{\prime} (x_i), {\overrightarrow{h}}\_{i-1},  {\overrightarrow{c}}\_{i-1})$ ,  $\overleftarrow{h}_i,\overleftarrow{c}\_i = \text{LSTM}(g^{\prime} (x_i), {\overleftarrow{h}}\_{i+1},  {\overleftarrow{c}}\_{i+1})$
-- $f \rightarrow$ LSTM , $f' \rightarrow$ CNN (feature extractor) 
+- Embedding $f$
+  - $f \rightarrow$ LSTM, $f' \rightarrow$ CNN (feature extractor) 
   - $f(\hat{x}, \mathcal{S}) = \text{attLSTM}(f^\prime(\hat{x}), g(\mathcal{S}), K) $
 
-$\Rightarrow$ According to $k$ step...
+$\Rightarrow$ Across $k$ processing steps:
 
 1. $\hat{h}\_k,  c_k = \text{LSTM}(f^\prime (\hat{x}), [h\_{k-1}, r\_{k-1}], c\_{k-1}) $​
 2. $h_k = \hat{h}_k + f^\prime(\hat{x})$
 3. $r\_{k-1} = \sum\_{i=1}^{\|\mathcal{S}\|}a(h\_{k-1}, g(x\_i))g(x\_i)$
 4. $a(h\_{k-1}, g(x\_i)) = \text{softmax}(h^\text{T}\_{k-1}g(x_i))$
 
-Ultimately, the reason for using an LSTM here is to better capture the context of each feature vector. On easier tasks like Omniglot, there is not much performance gain, but on slightly more difficult tasks like $mini$-ImageNet, there is a performance gain.
+Adding the LSTM lets each embedding condition on the rest of the support set rather than encoding images in isolation. On simpler benchmarks like Omniglot, the boost is small, but on harder datasets like $mini$-ImageNet, FCE yields a clear improvement.
 
 
 
 #### 2.2.2 Prototypical Networks
 
-The next paper is [Prototypical Networks](https://arxiv.org/pdf/1703.05175.pdf) (hereinafter ProtoNet). In fact, you can think of much of the later metric-based Meta-Learning research as being based on ProtoNet rather than Matching Network.
+Next up is [Prototypical Networks](https://arxiv.org/pdf/1703.05175.pdf) (ProtoNet). Much of the subsequent metric-based meta-learning literature builds on ProtoNet rather than Matching Network.
 
-I'll get straight to the point. ProtoNet trains by calculating the Euclidean distance between the prototype vector of each label and the feature vectors. Looking at <a href="#figure6">Figure 6</a> below, $c_n$s represent the prototype of each label. For a new task, the model calculates the distance to each prototype and assigns the sample to the label of the closest prototype. The prototype is obtained by averaging the feature vectors derived from the Support set. Now, let's look at the training process in more detail.
+To get straight to the point, ProtoNet classifies queries by computing the Euclidean distance between each query's feature vector and a class prototype. In <a href="#figure6">Figure 6</a>, each $c_n$ marks the prototype for class $n$, formed simply by averaging the support set embeddings of that class. A new query is then assigned to whichever prototype lies closest. Here is the setup in notation matching the paper:
 
-- Notation (I will explain as similarly to the paper as possible):
+- Notation:
   - Support Set $\mathcal{S}\_{n}= \\{ (x\_{n,j}^s, y\_{n,j}^s) \\}\_{j=1}^{K}$,  Query Set $\mathcal{Q}\_{n}= \\{ (x\_{n,j}^q, y\_{n,j}^q) \\}\_{j=1}^{Q}$​ 
-  - $K$: number of support set (a.k.a $K$-shot)
-  - $Q$: number of query set 
-  - $c_n$: prototype of label $n$ $\rightarrow$ $\\{c_1,\dots,c_N \\}$, ($N$: $N$-way)
-  - $f_\theta$ : Model parameterized by $\theta$​ (hereinafter feature extractor or backbone network)
+  - $K$: number of support examples per class ($K$-shot)
+  - $Q$: number of query examples per class 
+  - $c_n$: prototype of class $n$ $\rightarrow$ $\\{c_1,\dots,c_N \\}$ ($N$: $N$-way)
+  - $f_\theta$: model parameterized by $\theta$ (feature extractor or backbone network)
   - loss $\mathcal{L}(\mathcal{D},c,\theta) = \frac{1}{\|\mathcal{D}\|}\sum\_{(x,y)\in \mathcal{D}} l(-d(f_\theta(x), c),y)$, \\
-    $\rightarrow$ loss function $l(\cdot, \cdot)$: Cross Entropy (CE),  $-d(\cdot, \cdot)$: Euclidean Distance
+    $\rightarrow$ loss function $l(\cdot, \cdot)$: Cross Entropy (CE), $-d(\cdot, \cdot)$: negative Euclidean distance
 
-1. $c_n = \frac{1}{\| \mathcal{S}\_n \|} \sum\_{j=1}^{\| \mathcal{S}\_n \|} f\_\theta (x^s\_{n, j}) \Rightarrow $ Calculate **<mark>prototype vector ${c_n}$</mark>** with **<mark>support set</mark>**
-2. $\sum\_{n=1}^{N}\mathcal{L}(Q\_{n}, c_n, \theta) \Rightarrow$ Calculate **<mark>Euclidean distance</mark>** between **<mark>query set</mark>** and **<mark>prototype $c_n$​</mark>**
-3. $\theta \leftarrow \theta - \nabla\_{\theta}\sum\_{n=1}^{N}\mathcal{L}(Q\_{n}, c_n, \theta)$ $\Rightarrow$ **<mark>model parameter update</mark>**
-
-
-
-Since there is quite a lot of notation and it is complex, the process may be difficult to understand at first. If it feels complicated, it may be helpful to think of it simply as follows:
+1. $c_n = \frac{1}{\| \mathcal{S}\_n \|} \sum\_{j=1}^{\| \mathcal{S}\_n \|} f\_\theta (x^s\_{n, j}) \Rightarrow $ Compute the **<mark>prototype vector ${c_n}$</mark>** from the **<mark>support set</mark>**.
+2. $\sum\_{n=1}^{N}\mathcal{L}(Q\_{n}, c_n, \theta) \Rightarrow$ Measure the **<mark>Euclidean distance</mark>** between the **<mark>query set</mark>** and each **<mark>prototype $c_n$​</mark>**.
+3. $\theta \leftarrow \theta - \nabla\_{\theta}\sum\_{n=1}^{N}\mathcal{L}(Q\_{n}, c_n, \theta)$ $\Rightarrow$ Perform the **<mark>model parameter update</mark>**.
 
 
 
-- Create a prototype for each label using the Support Set.
-- Compare the Query Set with the prototypes $\Rightarrow$ Logits (final output).
-- Calculate the CE between the Query Set labels and the logits.
-- Update the parameters using the CE loss.
+If the notation looks dense at first glance, the whole procedure boils down to four steps:
+
+
+
+- Compute one prototype per class by averaging the support set embeddings.
+- Compare each query embedding against all prototypes $\Rightarrow$ Logits (final output).
+- Compute the cross-entropy loss between the logits and the true query labels.
+- Update the backbone parameters using that loss.
 
 
 
@@ -251,7 +250,7 @@ Since there is quite a lot of notation and it is complex, the process may be dif
 
 
 
-This paper does not use a linear layer. Since the feature vectors are directly used to calculate distances, a separate linear layer is not used even though this is a classification task. However, the paper explains that Euclidean distance can be reinterpreted as a linear model. I will explain this using the following two formulas.
+Notice that ProtoNet has no classification head (no separate linear layer), even though it is solving a classification problem; class scores come directly from distances between feature vectors. Still, the paper shows that squared Euclidean distance can be rewritten as a linear classifier:
 
 
 $$
@@ -264,28 +263,29 @@ $$
 
 
 
-This is the reason why ProtoNet chose Euclidean distance over other distance metrics. The basic idea in Deep Learning is that, if the backbone network learns a good feature representation, the remaining step only requires a suitable linear transformation, especially for classification tasks. Usually, this is implemented by attaching a learnable linear layer behind the backbone network. However, ProtoNet interprets **<mark>training through Euclidean distance as an implicit linear transformation</mark>**. Another reason Euclidean distance may be appropriate is that the parts requiring non-linearity are assumed to have already been learned by the backbone network. In fact, this assumption comes from a familiar structure: backbone model → linear layer. The paper seems to mention this because deep learning research was not as extensive at that time.
+This equivalence explains why ProtoNet favors squared Euclidean distance over alternatives like cosine similarity. A common assumption in deep learning classification is that once the backbone extracts a strong representation, a simple linear transformation is all you need on top. Normally that takes the form of a learnable linear head, whereas ProtoNet treats **<mark>Euclidean distance as an implicit linear classifier</mark>**, leaving all the nonlinearity to the backbone network. That mirrors the familiar "backbone → linear layer" pipeline, and the authors likely highlighted the connection because representation learning conventions were still taking shape at the time.
 
-(Really lastly...) Another advantage of this reinterpretation is that MAML (hereinafter Proto-MAML) can be applied to ProtoNet. Since $w_k^{\text{T}}f_\theta(x) +b_k$ acts as a linear layer, FT becomes possible. I will briefly explain the Proto-MAML training process.
+One last bonus of this view: it makes combining MAML with ProtoNet straightforward (Proto-MAML). Because $w_k^{\text{T}}f_\theta(x) +b_k$ behaves like a linear head initialized from the class prototypes, you can fine-tune it directly inside an inner loop:
 
 - Notation:
   - $f_\theta$: backbone network
   - $g_\theta(x_i) = w_{i,k}^{\text{T}}f_\theta(x_i) +b_k$ 
   - Loss $\mathcal{L}(\mathcal{D};\theta) = \frac{1}{\|\mathcal{D}\|}\sum\_{(x,y)\in\mathcal{D}}l(g_\theta(x), y)$
 
-1. **Inner Loop** 1. Calculate prototype $c\_{i,k}$ through support set $\mathcal{S}\_i$
+1. **Inner Loop**
+   1. Compute prototype $c\_{i,k}$ from support set $\mathcal{S}\_i$.
    2. $\phi  = \theta - \alpha \nabla_\theta \mathcal{L}(\mathcal{S}\_i;\theta)$ 
-   3. Repeat $n$ steps
+   3. Repeat for $n$ steps.
 2. **Outer Loop**: $\theta \leftarrow \theta - \frac{\beta}{\mathcal{B}}\sum\_{i=1}^{\mathcal{B}}\nabla_\theta \mathcal{L}(\mathcal{Q}_i;\phi)$
 
 
 
-There is also a paper that proposed [(fo-)Proto-MAML](https://arxiv.org/pdf/1903.03096.pdf). Although it is not the main focus of the paper, the authors showed that Proto-MAML provides a performance gain.
+This idea appeared in [(fo-)Proto-MAML](https://arxiv.org/pdf/1903.03096.pdf). Even though it was not the main headline of that paper, the authors showed that initializing MAML's linear head with prototypes brings a solid performance gain.
 
 
 
 ### *Conclusion
 
-Up to this post, I think I have covered most of the pioneering papers in Meta-Learning. Research on Meta-Learning grew rapidly for about 4–5 years after the papers mentioned above appeared in 2016 and 2017. Although the pace has slowed slightly, research in this area is still consistently published at top conferences. However, the trend has changed from studying Meta-Learning algorithms themselves to applying them to other research areas. In particular, as foundation-model research becomes increasingly active, the concept of Few-Shot Learning, which allows models to learn from a small amount of data, seems to have become even more important.
+With this post, we have covered most of the foundational papers in meta-learning. After this wave of work in 2016 and 2017, meta-learning research expanded rapidly for four or five years. The pace has cooled slightly since then, though papers still appear regularly at top conferences. What has shifted is the focus: rather than studying standalone meta-learning algorithms, more work now applies these ideas elsewhere. With the rise of foundation models, learning effectively from just a few examples feels more relevant than ever.
 
-For the next topic, I am thinking about posting either paper reviews or conceptual articles on foundation models (LLM, LVM, etc.), which I have only recently started studying. I am not sure which specific direction to take yet, but I will return after studying them a bit more. Thank you for reading.
+Next, I am considering writing either paper reviews or conceptual overviews on foundation models (LLMs, LVMs, and related topics), which I have recently started studying. I have not settled on the exact direction yet, so I will spend a bit more time reading and come back with the next post. Thanks for reading!

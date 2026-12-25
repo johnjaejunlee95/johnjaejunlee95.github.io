@@ -3,7 +3,7 @@ layout: distill
 title: "[Theoretical Background] Convex Optimization 2"
 date: 2024-08-15 00:00:00 +0000
 description: >
-  I’m back with the second post related to Optimization. Last time, we examined how Gradient Descent converges when the function is $L$-Lipschitz. This time, let's examine what happens when stronger constraints or assumptions are applied. Without further ado, let's jump right in.
+  I am back with the second post on optimization. Last time, we looked at how Gradient Descent converges for $L$-Lipschitz convex functions. Here, we see how the convergence rate changes under a stronger assumption: $\beta$-smoothness.
 authors:
   - name: Jae-Jun Lee
     affiliations:
@@ -16,28 +16,28 @@ mathjax: true
 _meta: >
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="[Theoretical Background] Convex Optimization 2">
-  <meta name="twitter:description" content="I’m back with the second post related to Optimization. Last time, we examined how Gradient Descent converges when the function is L-Lipschitz. This time, let's examine what happens when stronger constraints or assumptions are applied. Without further ado, let's jump right in.">
+  <meta name="twitter:description" content="I am back with the second post on optimization. Last time, we looked at how Gradient Descent converges for L-Lipschitz convex functions. Here, we see how the convergence rate changes under a stronger assumption: beta-smoothness.">
 ---
 
 ### $\star$ Recap [(Previous Post)](https://johnjaejunlee95.github.io/kr/Optimization_1/)
 
-In the previous post, assuming that a function is <mark style="background: orange">convex</mark> and $L$-Lipschitz, we derived the following Theorem:
+In the previous post, we proved the following convergence rate for a <mark style="background: orange">convex</mark>, $L$-Lipschitz function:
 
 <mark style="background:skyblue" >Theorem</mark> Let $f$ be convex and $L$-Lipschitz continuous. Then gradient descent with $\gamma = \frac{\mid\mid x\_1 - x^\star\mid\mid}{L\sqrt{T}}$  satisfies:
 
 $$f \left ( \frac{1}{T} \sum_{k=1}^T x_k  \right) - f(x^{\star}) \leq \frac{\mid\mid x_1 - x^\star \mid\mid L}{\sqrt{T}} \Rightarrow \mathcal{O}(\frac{1}{\sqrt{T}})$$
 
-So, what happens if we apply a stronger constraint or assumption than $L$-Lipschitz? Intuitively, we would expect the method to converge much faster. Let's verify through the proof whether it actually converges at a faster rate. (All examples use Gradient Descent.)
+What happens when we impose a stronger assumption than $L$-Lipschitz continuity? Intuitively, optimization should converge faster. Let us check through the proof whether that holds for Gradient Descent.
 
 
 
 ### Before we begin...
 
-When dealing with optimization problems, assumptions and constraints can be applied in various ways. (From now on, I will refer to all situations where assumptions or limits are imposed as an ***assumption***.) The stronger the assumption, the fewer functions satisfy it, but the convergence becomes faster. Therefore, by imposing appropriate constraints, we can understand "why it works well" from a Learning Theory perspective. The first assumption we examined was $L$-Lipschitz continuity, and this time we will look at how Gradient Descent converges under the $\beta$-Smoothness condition.
+Optimization theory studies convergence under a ladder of conditions (for simplicity, I will call all such conditions and constraints ***assumptions*** from here on). Stronger assumptions restrict the class of functions they apply to, but in return they yield tighter, faster convergence guarantees. Framing a problem with the right assumptions helps explain *why* an algorithm works well from a learning theory perspective. After $L$-Lipschitz continuity in the first post, we now turn to $\beta$-smoothness.
 
 ## Problem Formulation 2 <br> (Assumption: $\beta$ -Smooth)
 
-Basically, the definition of $\beta$-Smoothness is as follows:
+$\beta$-smoothness is defined as follows:
 
 <mark style="background:lightgreen" >Definition</mark> A continuously differentiable function $f$ is $\beta$-smooth if the gradient $\nabla f$ is $\beta$-Lipschitz:
 
@@ -47,13 +47,13 @@ $$
 $$
 
 
-In other words, if an arbitrary function $f$ is differentiable, then its gradient is $\beta$-Lipschitz. If you want to understand why this is a stronger assumption, you can think about the concept of differentiation that we learned in high school.
+In short, the gradient of $f$ is itself $\beta$-Lipschitz. To see why this is a stronger condition than $L$-Lipschitz continuity, think back to high-school calculus.
 
-In the $L$-Lipschitz case, the rate of change of an arbitrary function $f$ is limited in proportion to $L$. However, $\beta$-Smoothness limits the rate of change of the derivative of $f$ in proportion to $\beta$. In other words, $L$-Lipschitz continuity limits the rate of change of the function itself, while $\beta$-Smoothness limits the rate of change of its derivative, or roughly its second derivative. In this sense, all $\beta$-Smooth functions belong to the $L$-Lipschitz class, but not all $L$-Lipschitz functions are $\beta$-Smooth. Therefore, **$\beta$-Smoothness can be seen as a stronger assumption.**
+$L$-Lipschitz continuity caps how fast the function $f$ itself can change (proportional to $L$). $\beta$-smoothness instead caps how fast the *derivative* of $f$ can change (proportional to $\beta$), effectively bounding its second derivative. In that sense, $\beta$-smoothness places a tighter regularity requirement on the function's curvature, so **$\beta$-smoothness can be treated as a stronger assumption.**
 
-Returning to the main point, let's check how Gradient Descent converges when an arbitrary function $f$ is $\beta$-Smooth.
+With that in mind, here is the convergence guarantee for Gradient Descent when $f$ is convex and $\beta$-smooth:
 
-<mark style="background:skyblue" >Theorem 2:</mark> Let $f$ be convex and $\beta$-smooth on $\mathbb{R}^n$ \. Then, gradient descent with $\gamma = \frac{1}{\beta}$ satisfies
+<mark style="background:skyblue" >Theorem 2:</mark> Let $f$ be convex and $\beta$-smooth on $\mathbb{R}^n$. Then, gradient descent with $\gamma = \frac{1}{\beta}$ satisfies
 
 
 $$
@@ -61,11 +61,11 @@ f(x_T) - f(x^\star) \leq \frac{2\beta || x_1 - x^\star || ^2}{T-1}
 $$
 
 
-The derivation is similar to the $L$-Lipschitz case. However, since we have a stronger assumption, we need to examine a few additional points.
+The proof follows a similar spirit to the $L$-Lipschitz case, with a few extra steps unlocked by smoothness.
 
 ### Proof:
 
-Before we begin, there is one more definition that follows from the $\beta$-Smoothness property:
+We will need one standard consequence of $\beta$-smoothness:
 
 
 $$
@@ -73,9 +73,9 @@ f(y)  \leq f(x) + \left< \nabla f(x) , y-x\right> + \frac{\beta}{2} || y - x ||^
 $$
 
 
-Since we are assuming that the function $f$ is twice differentiable, this formula can be derived using a Taylor expansion. (Since this is not the main point and is used here as a definition, I will leave the proof as a [link](https://angms.science/doc/CVX/CVX_betasmoothsandwich.pdf).)
+For a twice-differentiable function $f$, this quadratic upper bound comes directly from a Taylor expansion. Since deriving it is not our focus here, I will leave the proof to this [link](https://angms.science/doc/CVX/CVX_betasmoothsandwich.pdf).
 
-Now, let's proceed with the proof of Gradient Descent convergence under $\beta$-Smoothness. The overall derivation is similar to the $L$-Lipschitz case. However, we now have additional properties available to use. First, using the $\beta$-Smoothness property, the Gradient Descent equation can be expanded as follows.
+Starting from this bound, we can track how much a single Gradient Descent step reduces the objective:
 
 
 $$
@@ -91,9 +91,9 @@ $$
 
 
 
-As in the $L$-Lipschitz proof, convexity of $f$ gives us the following bound: $f(x_t) - f(x^\star) \leq \left< \nabla f(x_t) , x_t - x^\star \right>$
+Just as in the $L$-Lipschitz proof, convexity gives $f(x_t) - f(x^\star) \leq \left< \nabla f(x_t) , x_t - x^\star \right>$.
 
-The useful term here is $\nabla f(x_t)$. Since the previous derivation already gives us a bound involving $\mid\mid \nabla f(x_{t})\mid\mid^2$, the squared norm of $\nabla f(x_t)$, we can use it to expand the proof more smoothly. This can be done using the **Cauchy-Schwarz Inequality**.
+Because our descent inequality above depends on $||\nabla f(x_t)||^2$, it helps to lower-bound that squared gradient norm in terms of the suboptimality $f(x_t) - f(x^\star)$. We can do this with the **Cauchy-Schwarz Inequality**:
 
  ($\star$ **Cauchy-Schwarz Inequality**: $\left< a,b \right> \leq \mid\mid a \mid\mid \cdot \mid\mid b \mid\mid $)
 
@@ -107,9 +107,7 @@ $$
 $$
 
 
-For the next step, we need to rearrange the result into a more manageable form. The easiest way is to work with the bound for $f(x_{t+1}) - f(x_t)$. By subtracting $f(x^\star)$ from both sides of the inequality, we can use the results derived above.
-
-However, before doing that, there is one more point to check. Before examining $f$, we need to understand how the bound changes with step $t$. Therefore, before looking at $f(x_{t+1}) - f(x_t)$, let's first examine the relationship between $x_t$ and $x_{t+1}$.
+Next, we want to plug this into the descent inequality for $f(x_{t+1}) - f(x_t)$ after subtracting $f(x^\star)$ from both sides. First, though, we need to see how the distance to the optimum $||x_t - x^\star||$ evolves from step $t$ to $t+1$:
 
 
 $$
@@ -121,7 +119,7 @@ $$
 \end{align}
 $$
 
-Using this property, we can continue the proof in terms of $f(x^\star)$ as follows.
+With that property in hand, we can rewrite the objective progress in terms of the optimality gap $D_t = f(x_t) - f(x^\star)$:
 
 
 $$
@@ -136,7 +134,7 @@ $$
 
 
 
-If we divide the inequality above by $D_t D_{T+1}$,
+Dividing both sides by $D_t D_{T+1}$ gives:
 
 
 $$
@@ -146,12 +144,12 @@ $$
 $$
 
 
-we obtain the following. However, we can tighten the bound using two conditions:
+We can simplify this bound using two observations:
 
-1. Since ${D_t}/{D_{t+1}}  = \left[f(x_t) - f(x^\star)\right] / \left[f(x_{t+1}) - f(x^\star)\right]$ and $f(x_{t+1})$ is smaller than $f(x_t)$, we know that ${D_t}/{D_{t+1}} \geq 1$.
-2. Since ${x_t - x^\star} \leq x_1 - x^\star $, we know that $1 /{\mid\mid x_t - x^\star \mid\mid^2} \geq 1 / {\mid\mid x_1 - x^\star \mid\mid^2}$.
+1. Because $f(x_{t+1}) \leq f(x_t)$, we have ${D_t}/{D_{t+1}} = \left[f(x_t) - f(x^\star)\right] / \left[f(x_{t+1}) - f(x^\star)\right] \geq 1$.
+2. Because the iterates move closer to the optimum (${x_t - x^\star} \leq x_1 - x^\star$), we have $1 /{\mid\mid x_t - x^\star \mid\mid^2} \geq 1 / {\mid\mid x_1 - x^\star \mid\mid^2}$.
 
-Since the Right-Hand Side (RHS) term is negative, tightening the bound gives us the following:
+Flipping the signs on both sides yields:
 
 
 $$
@@ -159,7 +157,7 @@ $$
 $$
 
 
-Just as in the previous derivation, if we substitute $t=1, \ldots , {T-1}$ sequentially,
+Writing this out for $t = 1, \ldots, T-1$:
 
 
 $$
@@ -172,7 +170,7 @@ $$
 $$
 
 
-Summing the inequalities above gives:
+Summing these inequalities telescopes the left-hand side:
 
 
 
@@ -185,7 +183,7 @@ $$
 $$
 
 
-Here, using the $\beta$-Smoothness property and convexity, we can bound $D_1$ as follows.
+Using $\beta$-smoothness again at the minimizer $x^\star$, we can upper-bound the initial gap $D_1$:
 
 
 
@@ -197,11 +195,11 @@ $$
 \end{align}
 $$
 
-This is possible because $x^\star$ is a minimizer, so we can assume that the derivative of $f$ is zero at that point. Therefore, since $\nabla f(x^\star) = 0$, we can derive the equation above.
+Because $x^\star$ is an unconstrained minimizer, its gradient vanishes ($\nabla f(x^\star) = 0$), which eliminates the inner-product term.
 
 
 
-Rearranging the formula gives:
+Substituting this bound back into the expression for $1/D_T$:
 
 
 $$
@@ -215,9 +213,9 @@ $$
 $$
 
 
-The reason for changing the numerator from $T-3 \Rightarrow T-1$ above is that we summed from step $1$ to $T-1$. Matching the form makes it easier to set the bound.
+Relaxing the numerator to $T-1$ matches our summation range from $1$ to $T-1$ and keeps the final bound clean.
 
-Now, for the final step, we take the reciprocal of each term. The proof is complete. **(The inequality direction changes.)**
+Finally, taking the reciprocal of both sides reverses the inequality and completes the proof:
 
 
 $$
@@ -229,9 +227,9 @@ $$
 
 ## Afterwards...
 
-While expanding the formulas, I tried to explain each step as clearly as possible. However, as the number of conditions increased, the explanation became a bit verbose. Because of that, the readability and flow may not feel completely smooth. I will continue polishing it whenever I have time.
+I tried to spell out each step of the derivation as clearly as possible, though as the assumptions piled up, the explanation got a little dense. I plan to keep refining the flow whenever I have time.
 
-I will stop the proofs related to Convex Optimization here. (Most of them can be proved in a similar way.) I will return with different content in the next post.
+I will wrap up my convex optimization proofs here, since most of the remaining cases follow a very similar template. I will be back with a different topic in the next post.
 
 
-**$\*\$Thank you very much for reading. If you find any incorrect parts or have any advice, I would appreciate it if you shared your thoughts anytime.**
+**$\star$ Thanks for reading! If you spot any errors or have suggestions, feel free to share your thoughts anytime.**
