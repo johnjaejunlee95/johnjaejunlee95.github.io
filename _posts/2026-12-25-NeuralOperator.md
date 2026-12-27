@@ -37,7 +37,7 @@ That pushed me toward AI4Science, and once I started digging into the field, I f
 Since I was studying it anyway, I wrote up my notes here.
 Below, I cover what Neural Operators are, how the problem is formulated, and how the two main architectures work in practice.
 
-## Caveat of Conventional Deep Learning
+## The Blind Spot of Conventional Deep Learning
 
 Before getting into Neural Operators, it helps to look at what standard deep learning models actually do.
 As I wrote in earlier posts, a typical neural network is a black-box nonlinear function that maps a finite-dimensional vector to another finite-dimensional vector.
