@@ -263,8 +263,8 @@ $$
 - **`Iterative Kernel Integral Layers`** ($\mathcal{L}_1, \ldots, \mathcal{L}_T$): The blocks that update $v_0 \mapsto v_1 \mapsto \cdots \mapsto v_T$, like backbone blocks in a standard network.
 - **`Projection`** ($\mathcal{Q}$): A pointwise local map projecting $v_T(x) \in \mathbb{R}^{d_v}$ back to the target output dimension $u(x) \in \mathbb{R}^{d_u}$, like a final output head.
 
-The main piece is the Iterative Kernel Integral Layer $\mathcal{L}_t$.
-Generalizing an MLP layer $v_{t+1} = \sigma(W v_t + b)$ to function space gives:
+The main piece is the Iterative Kernel Integral Layer $\mathcal{L}\_t$.
+Generalizing an MLP layer $v\_{t+1} = \sigma(W v_t + b)$ to function space gives:
 
 $$
 v_{t+1}(x) = \sigma\!\left( W v_t(x) + (\mathcal{K}_\phi v_t)(x) \right), \qquad \forall x \in D
