@@ -2,7 +2,7 @@
 # Site settings
 # -----------------------------------------------------------------------------
 
-title: johnjaejunlee95's Cozy AI Blog # the website title (if blank, full name will be used instead)
+title: Small Talk on AI # the website title (if blank, full name will be used instead)
 first_name: Jae-Jun
 middle_name: 
 last_name: Lee
@@ -100,9 +100,9 @@ bing_site_verification:  # out your bing-site-verification ID (Bing Webmaster)
 # Blog
 # -----------------------------------------------------------------------------
 
-blog_name: Fun Things in AI # blog_name will be displayed in your blog page
+blog_name: Small Talk on AI # blog_name will be displayed in your blog page
 blog_nav_title: blog # your blog must have a title for it to be displayed in the nav bar
-blog_description: 
+blog_description: Casual walkthroughs of AI concepts, one idea at a time.
 permalink: /blog/:year/:title/
 
 # Pagination
