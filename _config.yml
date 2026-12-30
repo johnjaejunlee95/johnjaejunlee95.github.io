@@ -92,6 +92,8 @@ contact_note: >
 
 google_analytics: G-5Q72R0DG2Q # Google Analytics 4 measurement ID
 panelbear_analytics: # panelbear analytics site ID (format: XXXXXXXXX)
+goatcounter_code: "johnjaejunlee95" # GoatCounter site code (e.g., "johnjaejunlee95" for https://johnjaejunlee95.goatcounter.com)
+goatcounter_initial_offset: 2238 # Cumulative visitor count carried over from hitscounter.dev
 
 google_site_verification: GK3aeQFcmAR8D_ez5zbm0P8bfnIssKL1kF-jSvJNoL0
 bing_site_verification:  # out your bing-site-verification ID (Bing Webmaster)
@@ -272,8 +274,10 @@ jekyll-diagrams:
 # Optional Features
 # -----------------------------------------------------------------------------
 
-enable_google_analytics:    true   # enables google analytics
-enable_panelbear_analytics: false  # enables panelbear analytics
+enable_google_analytics:      true   # enables google analytics
+enable_panelbear_analytics:   false  # enables panelbear analytics
+enable_goatcounter_analytics: true   # enables GoatCounter tracking (requires goatcounter_code)
+enable_goatcounter_badge:     true   # displays a subtle visitor count in the footer
 enable_google_verification: true   # enables google site verification
 enable_bing_verification:   false  # enables bing site verification
 enable_masonry:             true   # enables automatic project cards arangement
