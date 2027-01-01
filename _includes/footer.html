@@ -9,10 +9,16 @@
         Last updated: {{ "now" | date: '%B %d, %Y' }}.
         {%- endif %}
         {%- if site.enable_goatcounter_badge -%}
-        <span class="gc-footer-pill" title="Unique visitors (powered by GoatCounter)">
+        <span class="gc-footer-pill"
+              title="Unique visitors (powered by GoatCounter)"
+              data-gc-code="{{ site.goatcounter_code | default: '' | strip }}"
+              data-gc-offset="{{ site.goatcounter_initial_offset | default: 0 }}">
           <span class="gc-footer-dot" aria-hidden="true"></span>
-          <span>Visitors</span>
-          <strong data-gc-count data-gc-code="{{ site.goatcounter_code | default: '' | strip }}" data-gc-offset="{{ site.goatcounter_initial_offset | default: 0 }}">{{ site.goatcounter_initial_offset | default: 0 }}</strong>
+          <span class="gc-footer-label">Today</span>
+          <strong class="gc-footer-num" data-gc-today>-</strong>
+          <span class="gc-footer-sep" aria-hidden="true"></span>
+          <span class="gc-footer-label">Total</span>
+          <strong class="gc-footer-num" data-gc-total>{{ site.goatcounter_initial_offset | default: 0 }}</strong>
         </span>
         {%- endif %}
       </div>
@@ -28,10 +34,16 @@
         Last updated: {{ "now" | date: '%B %d, %Y' }}.
         {%- endif %}
         {%- if site.enable_goatcounter_badge -%}
-        <span class="gc-footer-pill" title="Unique visitors (powered by GoatCounter)">
+        <span class="gc-footer-pill"
+              title="Unique visitors (powered by GoatCounter)"
+              data-gc-code="{{ site.goatcounter_code | default: '' | strip }}"
+              data-gc-offset="{{ site.goatcounter_initial_offset | default: 0 }}">
           <span class="gc-footer-dot" aria-hidden="true"></span>
-          <span>Visitors</span>
-          <strong data-gc-count data-gc-code="{{ site.goatcounter_code | default: '' | strip }}" data-gc-offset="{{ site.goatcounter_initial_offset | default: 0 }}">{{ site.goatcounter_initial_offset | default: 0 }}</strong>
+          <span class="gc-footer-label">Today</span>
+          <strong class="gc-footer-num" data-gc-today>-</strong>
+          <span class="gc-footer-sep" aria-hidden="true"></span>
+          <span class="gc-footer-label">Total</span>
+          <strong class="gc-footer-num" data-gc-total>{{ site.goatcounter_initial_offset | default: 0 }}</strong>
         </span>
         {%- endif %}
       </div>
@@ -42,23 +54,56 @@
       .gc-footer-pill {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
-        margin-left: 0.6rem;
-        padding: 0.14rem 0.55rem;
+        gap: 0.4rem;
+        margin-left: 0.65rem;
+        padding: 0.16rem 0.65rem;
         border-radius: 999px;
-        border: 1px solid rgba(148, 163, 184, 0.35);
-        background: rgba(148, 163, 184, 0.1);
-        font-size: 0.72rem;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        font-size: 0.74rem;
         line-height: 1.2;
         vertical-align: middle;
         font-variant-numeric: tabular-nums;
       }
+      .gc-footer-label {
+        color: rgba(255, 255, 255, 0.85);
+        font-weight: 500;
+      }
+      .gc-footer-num {
+        color: #ffffff;
+        font-weight: 700;
+      }
+      .gc-footer-sep {
+        width: 1px;
+        height: 10px;
+        background-color: rgba(255, 255, 255, 0.45);
+      }
       .gc-footer-dot {
-        width: 5px;
-        height: 5px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
-        background-color: #22c55e;
-        box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.22);
+        background-color: #4ade80;
+        box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.28);
+        flex-shrink: 0;
+      }
+      html[data-theme="dark"] .gc-footer-pill {
+        border-color: rgba(28, 28, 29, 0.55);
+        background: rgba(28, 28, 29, 0.08);
+        color: #1c1c1d;
+      }
+      html[data-theme="dark"] .gc-footer-label {
+        color: rgba(28, 28, 29, 0.78);
+      }
+      html[data-theme="dark"] .gc-footer-num {
+        color: #1c1c1d;
+      }
+      html[data-theme="dark"] .gc-footer-sep {
+        background-color: rgba(28, 28, 29, 0.35);
+      }
+      html[data-theme="dark"] .gc-footer-dot {
+        background-color: #16a34a;
+        box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
       }
     </style>
     <script>
@@ -70,31 +115,54 @@
           return Number(n).toLocaleString('en-US');
         }
 
-        function initFooterCounter() {
-          var el = document.querySelector('[data-gc-count]');
-          if (!el) return;
+        function parseCount(data) {
+          var raw = (data && data.count != null) ? String(data.count) : '0';
+          var val = parseInt(raw.replace(/\D/g, ''), 10);
+          return isNaN(val) ? 0 : val;
+        }
 
-          var code = (el.getAttribute('data-gc-code') || '').trim();
-          var offset = parseInt(el.getAttribute('data-gc-offset') || '0', 10);
+        function fetchCount(url) {
+          return fetch(url)
+            .then(function (res) {
+              if (res.status === 404) return 0;
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              return res.json().then(parseCount);
+            });
+        }
+
+        function initFooterCounter() {
+          var pill = document.querySelector('.gc-footer-pill');
+          if (!pill) return;
+
+          var todayEl = pill.querySelector('[data-gc-today]');
+          var totalEl = pill.querySelector('[data-gc-total]');
+          var code = (pill.getAttribute('data-gc-code') || '').trim();
+          var offset = parseInt(pill.getAttribute('data-gc-offset') || '0', 10);
           if (isNaN(offset)) offset = 0;
 
-          el.textContent = formatNumber(offset);
-          if (!code) return;
+          if (totalEl) totalEl.textContent = formatNumber(offset);
+          if (!code) {
+            if (todayEl) todayEl.textContent = '0';
+            return;
+          }
 
-          var endpoint = 'https://' + encodeURIComponent(code) + '.goatcounter.com/counter/TOTAL.json';
-          fetch(endpoint)
-            .then(function (res) {
-              if (!res.ok) throw new Error('HTTP ' + res.status);
-              return res.json();
-            })
-            .then(function (data) {
-              var raw = (data && data.count != null) ? String(data.count) : '0';
-              var gcCount = parseInt(raw.replace(/\D/g, ''), 10);
-              if (isNaN(gcCount)) gcCount = 0;
-              el.textContent = formatNumber(offset + gcCount);
+          var base = 'https://' + encodeURIComponent(code) + '.goatcounter.com/counter/TOTAL.json';
+          var todayUTC = new Date().toISOString().slice(0, 10);
+
+          fetchCount(base)
+            .then(function (totalCount) {
+              if (totalEl) totalEl.textContent = formatNumber(offset + totalCount);
             })
             .catch(function () {
-              el.textContent = formatNumber(offset);
+              if (totalEl) totalEl.textContent = formatNumber(offset);
+            });
+
+          fetchCount(base + '?start=' + encodeURIComponent(todayUTC))
+            .then(function (todayCount) {
+              if (todayEl) todayEl.textContent = formatNumber(todayCount);
+            })
+            .catch(function () {
+              if (todayEl) todayEl.textContent = '0';
             });
         }
 
